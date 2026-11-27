@@ -5,24 +5,29 @@ import psycopg2
 from flask import Flask, render_template, request, redirect, url_for, flash, session
 from dotenv import load_dotenv
 
-# --- IMPORTACIÓN DE CLOUDINARY ---
 import cloudinary
 import cloudinary.uploader
 import cloudinary.api
 
-# Carga variables locales si existe un archivo .env (Local)
 load_dotenv()
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder='public/static')
 
-# Llave secreta protegida
-app.secret_key = os.getenv('SECRET_KEY', 'clave_secreta_muy_dificil_123').strip()
+app.secret_key = os.getenv('SECRET_KEY', '').strip()
+if not app.secret_key:
+    raise RuntimeError('Configura la variable SECRET_KEY.')
 
-# --- UTILIDADES DE CONTRASEÑAS ---
+ADMIN_EMAIL = os.getenv('ADMIN_EMAIL', '').strip()
+ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', '')
+DEFAULT_PRODUCT_IMAGE_URL = os.getenv('DEFAULT_PRODUCT_IMAGE_URL', '').strip() or (
+    'https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg'
+)
+if bool(ADMIN_EMAIL) != bool(ADMIN_PASSWORD):
+    raise ValueError('Configura ambas variables ADMIN_EMAIL y ADMIN_PASSWORD.')
+
 
 def get_password_secret():
-    secret = app.secret_key or os.getenv('SECRET_KEY')
-    return secret if secret else 'fallback_secret_12345'
+    return app.secret_key
 
 
 def hash_password(password: str) -> str:
@@ -39,16 +44,11 @@ def verify_password(stored_password: str, password: str) -> bool:
     return stored_password == password
 
 
-# --- CONFIGURACIÓN DE CLOUDINARY ---
-# Intenta usar CLOUDINARY_URL primero (recomendado en Render/Railway)
-# Si no existe, usa variables individuales
 cloudinary_url = os.getenv('CLOUDINARY_URL')
 
 if cloudinary_url:
-    # Patrón estándar: cloudinary://API_KEY:API_SECRET@CLOUD_NAME
     cloudinary.config(cloudinary_url=cloudinary_url, secure=True)
 else:
-    # Fallback a variables individuales
     cloudinary.config(
         cloud_name=os.getenv('CLOUDINARY_CLOUD_NAME', '').strip(),
         api_key=os.getenv('CLOUDINARY_API_KEY', '').strip(),
@@ -56,27 +56,30 @@ else:
         secure=True
     )
 
-# Validación: si no hay configuración válida, error claro
-if not cloudinary.config().cloud_name:
-    raise ValueError('❌ CLOUDINARY no está configurado. Revisa tus variables de ambiente.')
-
-
-# --- CONEXIÓN A BASE DE DATOS ---
 def get_db_connection():
-    db_url = os.getenv("DATABASE_URL")
+    db_url = os.getenv('DATABASE_URL', '').strip()
     if db_url:
-        # Modo Producción (Render)
-        conn = psycopg2.connect(db_url.strip())
-    else:
-        # Modo Desarrollo (Localhost conectando a Railway)
-        conn = psycopg2.connect(
-            host=os.getenv('DB_HOST', 'yamanote.proxy.rlwy.net').strip(),
-            database=os.getenv('DB_NAME', 'railway').strip(),
-            user=os.getenv('DB_USER', 'postgres').strip(),
-            password=os.getenv('DB_PASS', '110512').strip(),
-            port=os.getenv('DB_PORT', '27092').strip()
+        if db_url.startswith('postgres://'):
+            db_url = 'postgresql://' + db_url[len('postgres://'):]
+        return psycopg2.connect(db_url)
+
+    db_config = {
+        'host': os.getenv('DB_HOST', '').strip(),
+        'dbname': os.getenv('DB_NAME', '').strip(),
+        'user': os.getenv('DB_USER', '').strip(),
+        'password': os.getenv('DB_PASSWORD', os.getenv('DB_PASS', '')),
+        'port': os.getenv('DB_PORT', '5432').strip(),
+    }
+    missing = [key for key in ('host', 'dbname', 'user') if not db_config[key]]
+    if missing:
+        raise RuntimeError(
+            'Configura DATABASE_URL o las variables DB_HOST, DB_NAME y DB_USER.'
         )
-    return conn
+
+    sslmode = os.getenv('DB_SSLMODE', '').strip()
+    if sslmode:
+        db_config['sslmode'] = sslmode
+    return psycopg2.connect(**db_config)
 
 
 def add_bar_percent(rows, value_index):
@@ -90,7 +93,6 @@ def add_bar_percent(rows, value_index):
 
     return enriched_rows
 
-# --- RUTAS DE NAVEGACIÓN ---
 
 @app.route('/')
 def index():
@@ -102,7 +104,15 @@ def login():
     if request.method == 'POST':
         correo = request.form['correo']
         password = request.form['password']
-        
+
+        if ADMIN_EMAIL and correo.casefold() == ADMIN_EMAIL.casefold():
+            if ADMIN_PASSWORD and hmac.compare_digest(password, ADMIN_PASSWORD):
+                session['user'] = 'Administrador'
+                session['rol'] = 'ADMINISTRADOR'
+                return redirect(url_for('admin_dashboard'))
+            flash('Credenciales inválidas', 'danger')
+            return redirect(url_for('index'))
+
         conn = get_db_connection()
         for_cur = conn.cursor()
         for_cur.execute('SELECT "contraseña", rol, nombre FROM usuarios WHERE correo = %s', (correo,))
@@ -173,7 +183,7 @@ def admin_dashboard():
         total_sin_stk = resultado_sin_stock[0] if resultado_sin_stock else 0
 
         cur.execute('''
-            SELECT id_producto, nombre, descripcion, precio, stock, marca, talla, color, imagen_url
+            SELECT id_producto, nombre, descripcion, precio, stock, marca, talla, color, imagen_url, estilo
             FROM productos
             WHERE stock = 0
             ORDER BY nombre ASC
@@ -238,7 +248,7 @@ def user_dashboard():
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute('''
-            SELECT id_producto, nombre, descripcion, precio, stock, marca, talla, color, imagen_url 
+            SELECT id_producto, nombre, descripcion, precio, stock, marca, talla, color, imagen_url, estilo 
             FROM productos 
             ORDER BY id_producto ASC
         ''')
@@ -257,7 +267,6 @@ def user_dashboard():
     return redirect(url_for('index'))
 
 
-# --- CRUD USUARIOS ---
 
 @app.route('/guardar_usuario', methods=['POST'])
 def guardar_usuario():
@@ -324,7 +333,6 @@ def eliminar_usuario(id):
     return redirect(url_for('admin_dashboard'))
 
 
-# --- CRUD DE CLIENTES ---
 
 @app.route('/admin_clientes')
 def admin_clientes():
@@ -423,7 +431,6 @@ def eliminar_cliente(id):
     return redirect(url_for('admin_clientes'))
 
 
-# --- VISTA DE AUDITORÍA DE VENTAS ---
 
 @app.route('/admin_ventas')
 def admin_ventas():
@@ -445,32 +452,32 @@ def admin_ventas():
         return redirect(url_for('index'))
 
 
-# --- CRUD PRODUCTOS (CON SUBIDA CORREGIDA Y LIMPIA) ---
 
 @app.route('/guardar_producto', methods=['POST'])
 def guardar_producto():
     id_producto = request.form.get('id_producto')
     nombre = request.form['nombre']
-    descripcion = request.form['descripcion']
+    descripcion = request.form.get('descripcion') or ''
     precio = request.form['precio']
     stock = request.form['stock']
-    marca = request.form.get('marca')
-    talla = request.form.get('talla')
-    color = request.form.get('color')
+    marca = request.form.get('marca') or ''
+    estilo = request.form.get('estilo') or ''
+    talla = request.form.get('talla') or ''
+    color = request.form.get('color') or ''
     
     file = request.files.get('imagen')
-    cloudinary_url = None
+    submitted_image_url = request.form.get('imagen_url', '')
+    image_url = submitted_image_url if submitted_image_url.strip() else None
     
-    if file and file.filename != '':
+    if not image_url and file and file.filename != '':
         try:
-            # Usa upload_preset sin firma para evitar problemas de autenticación en producción
             upload_preset = os.getenv('CLOUDINARY_UPLOAD_PRESET', 'punto_venta_upload')
             upload_result = cloudinary.uploader.upload(
                 file,
                 upload_preset=upload_preset,
                 unsigned=True
             )
-            cloudinary_url = upload_result.get('secure_url')
+            image_url = upload_result.get('secure_url')
         except Exception as upload_error:
             flash(f'Error al subir tu imagen a la nube: {upload_error}', 'danger')
             return redirect(url_for('user_dashboard'))
@@ -480,27 +487,18 @@ def guardar_producto():
 
     try:
         if id_producto and id_producto.strip() != "":
-            if cloudinary_url:
-                cur.execute('''
-                    UPDATE productos 
-                    SET nombre=%s, descripcion=%s, precio=%s, stock=%s, marca=%s, talla=%s, color=%s, imagen_url=%s 
-                    WHERE id_producto=%s
-                ''', (nombre, descripcion, precio, stock, marca, talla, color, cloudinary_url, id_producto))
-            else:
-                cur.execute('''
-                    UPDATE productos 
-                    SET nombre=%s, descripcion=%s, precio=%s, stock=%s, marca=%s, talla=%s, color=%s 
-                    WHERE id_producto=%s
-                ''', (nombre, descripcion, precio, stock, marca, talla, color, id_producto))
+            cur.execute('''
+                UPDATE productos 
+                SET nombre=%s, descripcion=%s, precio=%s, stock=%s, marca=%s, estilo=%s, talla=%s, color=%s, imagen_url=COALESCE(%s, imagen_url)
+                WHERE id_producto=%s
+            ''', (nombre, descripcion, precio, stock, marca, estilo, talla, color, image_url, id_producto))
             flash('Producto actualizado con éxito', 'success')
         else:
-            if not cloudinary_url:
-                cloudinary_url = 'https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg'
-                
+            image_url = image_url or DEFAULT_PRODUCT_IMAGE_URL
             cur.execute('''
-                INSERT INTO productos (nombre, descripcion, precio, stock, marca, talla, color, imagen_url) 
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            ''', (nombre, descripcion, precio, stock, marca, talla, color, cloudinary_url))
+                INSERT INTO productos (nombre, descripcion, precio, stock, marca, estilo, talla, color, imagen_url) 
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ''', (nombre, descripcion, precio, stock, marca, estilo, talla, color, image_url))
             flash('Producto agregado correctamente', 'success')
         
         conn.commit()

@@ -201,6 +201,7 @@
                             <div class="stock-meta">
                                 <span><i class="fas fa-hashtag"></i> {{ producto[0] }}</span>
                                 <span><i class="fas fa-tag"></i> {{ producto[5] | default('Sin marca', true) }}</span>
+                                <span><i class="fas fa-shoe-prints"></i> {{ producto[9] | default('Sin estilo', true) }}</span>
                                 <span><i class="fas fa-ruler"></i> {{ producto[6] | default('N/A', true) }}</span>
                                 <span><i class="fas fa-palette"></i> {{ producto[7] | default('N/A', true) }}</span>
                                 <span><i class="fas fa-dollar-sign"></i> {{ producto[3] }}</span>
@@ -303,7 +304,6 @@
     </div>
 
     <script>
-        // Función para limpiar el formulario (Nuevo Usuario)
         function resetFormForNew() {
             document.getElementById('userForm').reset();
             document.getElementById('id_usuario').value = "";
@@ -313,7 +313,6 @@
             document.getElementById('form-section').scrollIntoView({ behavior: 'smooth' });
         }
 
-        // Función para editar optimizada (recibe el elemento del botón completo)
         function editUser(button) {
             const id = button.getAttribute('data-id');
             const nom = button.getAttribute('data-nombre');
@@ -335,7 +334,6 @@
             document.getElementById('form-section').scrollIntoView({ behavior: 'smooth' });
         }
 
-        // Ojo de contraseña
         const togglePassword = document.querySelector('#togglePassword');
         const passwordField = document.querySelector('#password');
         togglePassword.addEventListener('click', function() {
@@ -344,7 +342,6 @@
             this.classList.toggle('fa-eye-slash');
         });
 
-        // Desaparecer alertas después de 4 segundos
         setTimeout(() => {
             const alerts = document.querySelectorAll('.alert');
             alerts.forEach(a => {

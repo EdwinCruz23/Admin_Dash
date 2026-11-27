@@ -244,7 +244,6 @@
             document.getElementById('purchasePanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
-        // Función para cargar los datos en el formulario al editar
         function editCliente(button) {
             const id = button.getAttribute('data-id');
             const nom = button.getAttribute('data-nombre');
@@ -284,7 +283,6 @@
             modal.setAttribute('aria-hidden', 'true');
         }
 
-        // Conmutador para visualizar la contraseña
         const togglePassword = document.querySelector('#togglePassword');
         const passwordField = document.querySelector('#password');
         togglePassword.addEventListener('click', function() {
@@ -293,7 +291,6 @@
             this.classList.toggle('fa-eye-slash');
         });
 
-        // Ocultar notificaciones Flash automáticamente tras 4 segundos
         setTimeout(() => {
             const alerts = document.querySelectorAll('.alert');
             alerts.forEach(a => {

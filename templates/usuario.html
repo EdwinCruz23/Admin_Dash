@@ -89,6 +89,10 @@
                             <input type="text" name="marca" id="prod_marca" placeholder="Marca (Ej: Nike, Adidas)">
                         </div>
                         <div class="input-group">
+                            <i class="fas fa-shoe-prints icon-input"></i>
+                            <input type="text" name="estilo" id="prod_estilo" placeholder="Estilo" maxlength="40">
+                        </div>
+                        <div class="input-group">
                             <i class="fas fa-ruler icon-input"></i>
                             <input type="text" name="talla" id="prod_talla" placeholder="Talla (Ej: 27, M, G)">
                         </div>
@@ -133,6 +137,7 @@
                             <div class="stock-product-meta">
                                 <span>#{{ prod[0] }}</span>
                                 <span>{{ prod[5] if prod[5] else 'Sin marca' }}</span>
+                                <span>{{ prod[9] if prod[9] else 'Sin estilo' }}</span>
                                 <span>{{ prod[6] if prod[6] else 'Talla N/A' }}</span>
                                 <span>${{ prod[3] }}</span>
                             </div>
@@ -145,6 +150,7 @@
                                     data-precio="{{ prod[3] }}"
                                     data-stock="{{ prod[4] }}"
                                     data-marca="{{ prod[5] if prod[5] else '' }}"
+                                    data-estilo="{{ prod[9] if prod[9] else '' }}"
                                     data-talla="{{ prod[6] if prod[6] else '' }}"
                                     data-color="{{ prod[7] if prod[7] else '' }}"
                                     onclick="editProductFromStock(this)">
@@ -173,6 +179,7 @@
                         <th>ID</th>
                         <th>Producto</th>
                         <th>Marca</th>
+                        <th>Estilo</th>
                         <th>Talla</th>
                         <th>Color</th>
                         <th>Descripción</th>
@@ -191,6 +198,7 @@
                         <td><strong>{{ prod[1] }}</strong></td>
                         
                         <td style="color: #ffffff;">{{ prod[5] if prod[5] else '-' }}</td>
+                        <td style="color: #ffffff;">{{ prod[9] if prod[9] else '-' }}</td>
                         <td style="color: #ffffff;">{{ prod[6] if prod[6] else '-' }}</td>
                         <td style="color: #ffffff;">{{ prod[7] if prod[7] else '-' }}</td>
                         
@@ -205,6 +213,7 @@
                                     data-precio="{{ prod[3] }}"
                                     data-stock="{{ prod[4] }}"
                                     data-marca="{{ prod[5] if prod[5] else '' }}"
+                                    data-estilo="{{ prod[9] if prod[9] else '' }}"
                                     data-talla="{{ prod[6] if prod[6] else '' }}"
                                     data-color="{{ prod[7] if prod[7] else '' }}"
                                     onclick="editProduct(this)">
@@ -300,6 +309,7 @@
             const stock = button.getAttribute('data-stock');
             
             const marca = button.getAttribute('data-marca');
+            const estilo = button.getAttribute('data-estilo');
             const talla = button.getAttribute('data-talla');
             const color = button.getAttribute('data-color');
 
@@ -311,6 +321,7 @@
             document.getElementById('prod_stock').value = stock;
             
             document.getElementById('prod_marca').value = marca;
+            document.getElementById('prod_estilo').value = estilo;
             document.getElementById('prod_talla').value = talla;
             document.getElementById('prod_color').value = color;
             
@@ -338,7 +349,6 @@
             });
         }, 4000);
 
-        // --- LÓGICA DE FILTRADO EN TIEMPO REAL ---
         document.addEventListener('DOMContentLoaded', function() {
             const searchInput = document.getElementById('productSearch');
             const tableRows = document.querySelectorAll('#productTableBody tr');
@@ -347,7 +357,6 @@
                 const searchTerm = e.target.value.toLowerCase().trim();
 
                 tableRows.forEach(row => {
-                    // Índices de celdas: 2 es Nombre (Producto), 3 es Marca
                     const nameCell = row.cells[2];
                     const brandCell = row.cells[3];
 

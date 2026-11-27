@@ -15,7 +15,6 @@ body {
     background: #0a0a0c;
 }
 
-/* Fondo animado */
 .background-animation {
     position: absolute;
     width: 100%;
@@ -38,7 +37,7 @@ body {
     border: 1px solid rgba(255, 255, 255, 0.1);
     padding: 40px;
     border-radius: 30px;
-    width: 380px; /* Un poco más ancho para los iconos */
+    width: 380px;
     text-align: center;
     box-shadow: 0 25px 45px rgba(0,0,0,0.2);
     animation: fadeIn 1s ease-in-out;
@@ -57,16 +56,14 @@ h2 { color: white; margin-bottom: 35px; font-weight: 300; letter-spacing: 1px; }
     margin-bottom: 10px;
 }
 
-/* --- CORRECCIÓN DE ICONOS E INPUTS --- */
 
 .input-group {
-    position: relative; /* Clave para posicionar iconos internos */
+    position: relative;
     margin-bottom: 25px;
     display: flex;
     align-items: center;
 }
 
-/* Iconos de la izquierda (Sobre y Candado) */
 .icon-input {
     position: absolute;
     left: 5px;
@@ -76,7 +73,7 @@ h2 { color: white; margin-bottom: 35px; font-weight: 300; letter-spacing: 1px; }
 
 .input-group input {
     width: 100%;
-    padding: 12px 10px 12px 35px; /* 35px de padding izquierdo para no tapar el icono */
+    padding: 12px 10px 12px 35px;
     background: transparent;
     border: none;
     border-bottom: 1px solid rgba(255,255,255,0.3);
@@ -90,7 +87,6 @@ h2 { color: white; margin-bottom: 35px; font-weight: 300; letter-spacing: 1px; }
     border-bottom: 1px solid var(--secondary-color);
 }
 
-/* Icono de Ojo (Derecha) */
 .toggle-password {
     position: absolute;
     right: 10px;
@@ -105,7 +101,6 @@ h2 { color: white; margin-bottom: 35px; font-weight: 300; letter-spacing: 1px; }
     color: var(--secondary-color);
 }
 
-/* --- BOTÓN Y OPCIONES --- */
 
 .login-btn {
     width: 100%;
@@ -147,7 +142,6 @@ h2 { color: white; margin-bottom: 35px; font-weight: 300; letter-spacing: 1px; }
     margin-bottom: 20px;
 }
 
-/* Extensiones para la interfaz de Admin */
 .admin-container {
     width: 90%;
     max-width: 1100px;
